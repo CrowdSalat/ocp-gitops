@@ -22,11 +22,11 @@ spec:
         - port: 4096
           protocol: TCP
   egress:
-    # DNS (CoreDNS in openshift-dns).
+    # DNS anywhere on port 53. A namespaceSelector rule for the
+    # openshift-dns Service IP timed out under OVN-Kubernetes.
     - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: openshift-dns
+        - ipBlock:
+            cidr: 0.0.0.0/0
       ports:
         - port: 53
           protocol: UDP
