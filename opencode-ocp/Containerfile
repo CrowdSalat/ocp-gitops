@@ -1,0 +1,15 @@
+FROM ghcr.io/anomalyco/opencode:2.7.0
+
+# The upstream image ships only the opencode binary. The agent needs git,
+# ssh, bash, and ripgrep to work on repositories.
+RUN apk add --no-cache bash ca-certificates git openssh-client ripgrep \
+ && mkdir -p /home/opencode/.ssh /home/opencode/workspace \
+ && chmod 700 /home/opencode/.ssh \
+ && chown -R 1000:1000 /home/opencode
+
+COPY entrypoint.sh /usr/local/bin/opencode-entrypoint.sh
+RUN chmod 755 /usr/local/bin/opencode-entrypoint.sh
+
+ENV HOME=/home/opencode
+USER 1000:1000
+ENTRYPOINT ["/usr/local/bin/opencode-entrypoint.sh"]

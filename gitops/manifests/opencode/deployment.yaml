@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opencode
+  namespace: app-opencode
+  labels:
+    app: opencode
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: opencode
+  # SQLite session store on a single PVC: never run two replicas.
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: opencode
+    spec:
+      serviceAccountName: opencode
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: opencode
+          # Wrapped upstream image (opencode-ocp/): adds git, ssh, bash, ripgrep.
+          image: docker.io/crowdsalat/opencode-ocp:2.7.0-ocp1
+          imagePullPolicy: IfNotPresent
+          workingDir: /home/opencode/workspace
+          ports:
+            - name: http
+              containerPort: 4096
+              protocol: TCP
+          env:
+            - name: OPENCODE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-secrets
+                  key: OPENCODE_PASSWORD
+            - name: HOME
+              value: /home/opencode
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 100m
+            limits:
+              memory: 4Gi
+              cpu: "2"
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: home
+              mountPath: /home/opencode
+            - name: ssh-key
+              mountPath: /etc/opencode-secrets
+              readOnly: true
+            - name: tmp-volume
+              mountPath: /tmp
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: RuntimeDefault
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: opencode-home-pvc
+        # 0444 so UID 1000 can read it; the entrypoint copies it to a
+        # 0600 file under $HOME/.ssh before starting the server.
+        - name: ssh-key
+          secret:
+            secretName: opencode-secrets
+            defaultMode: 0444
+            items:
+              - key: GH_SSH_KEY_PRIVATE
+                path: GH_SSH_KEY_PRIVATE
+        - name: tmp-volume
+          emptyDir: {}

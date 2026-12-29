@@ -1,0 +1,19 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: opencode
+  namespace: app-opencode
+  labels:
+    app: opencode
+spec:
+  host: opencode.apps.ocp.jharings.de
+  to:
+    kind: Service
+    name: opencode
+    weight: 100
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  wildcardPolicy: None
