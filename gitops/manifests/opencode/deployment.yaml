@@ -17,11 +17,11 @@ spec:
     metadata:
       labels:
         app: opencode
+      annotations:
+        openshift.io/required-scc: restricted-v2
     spec:
       serviceAccountName: opencode
       automountServiceAccountToken: false
-      securityContext:
-        fsGroup: 1000
       containers:
         - name: opencode
           # Wrapped upstream image (opencode-ocp/): adds git, ssh, bash, ripgrep.
@@ -76,8 +76,6 @@ spec:
               mountPath: /tmp
           securityContext:
             runAsNonRoot: true
-            runAsUser: 1000
-            runAsGroup: 1000
             allowPrivilegeEscalation: false
             seccompProfile:
               type: RuntimeDefault
